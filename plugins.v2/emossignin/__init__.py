@@ -438,22 +438,30 @@ class EmosSignIn(_PluginBase):
                     import urllib.parse
                     sign_url += f"?content={urllib.parse.quote(actual_content)}"
 
-                # 随机延迟 2-5 秒，避免 CloudFlare 风控
+                # 随机延迟 2-5 秒，模拟人为操作间隔
                 delay = random.uniform(2, 5)
                 logger.info(f"Emos签到助手：等待 {delay:.1f}s 后执行签到...")
                 time.sleep(delay)
 
-                # 使用带 Referer 的新请求实例，模拟浏览器行为
-                sign_req = RequestUtils(
-                    headers={
-                        "Authorization": f"Bearer {self._token}",
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                        "Accept": "application/json",
-                        "Referer": f"{self._base_url}/",
-                    },
-                    proxies=settings.PROXY,
-                )
-                sign_res = sign_req.put_res(sign_url)
+                # 复用 GET 请求的 req 对象，最多重试 3 次，捕获真实异常
+                sign_res = None
+                for attempt in range(1, 4):
+                    logger.info(
+                        f"Emos签到助手：签到请求 第{attempt}次 PUT {sign_url}"
+                    )
+                    try:
+                        sign_res = req.put_res(sign_url, raise_exception=True)
+                    except Exception as e:
+                        logger.error(f"Emos签到助手：第{attempt}次签到请求异常: {type(e).__name__}: {e}")
+                    if sign_res is not None:
+                        break
+                    if attempt < 3:
+                        wait = 3 * attempt
+                        logger.info(f"Emos签到助手：等待 {wait}s 后重试...")
+                        time.sleep(wait)
+                    else:
+                        logger.error("Emos签到助手：签到请求 3 次均返回 None 或异常，请检查网络或 Emos 服务状态")
+
                 if not sign_res or sign_res.status_code != 200:
                     status_code = sign_res.status_code if sign_res else "None"
                     logger.error(f"Emos签到助手：签到请求失败，HTTP {status_code}")
