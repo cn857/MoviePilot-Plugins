@@ -31,7 +31,7 @@ class EmosSignIn(_PluginBase):
     plugin_name = "Emos签到助手"
     plugin_desc = "自动签到Emos站点，追踪萝卜收益，查看签到历史。"
     plugin_icon = "https://raw.githubusercontent.com/cn857/MoviePilot-Plugins/main/icons/emos.png"
-    plugin_version = "1.10"
+    plugin_version = "1.11"
     plugin_author = "feng"
     author_url = "https://github.com/cn857"
     plugin_config_prefix = "emossignin_"
@@ -44,6 +44,9 @@ class EmosSignIn(_PluginBase):
 
     # 默认接口地址
     DEFAULT_BASE_URL = "https://emos.best"
+
+    # Emos 签到附言最大长度（API 限制：content 不能大于 10 个字符）
+    SIGN_CONTENT_MAX_LENGTH = 10
 
     # 运行时状态
     _scheduler: Optional[BackgroundScheduler] = None
@@ -416,23 +419,31 @@ class EmosSignIn(_PluginBase):
                         saying_res = saying_req.get_res(
                             url=f"{self._random_saying_url}/api/v1/saying/random?mode=daily",
                         )
-                        if saying_res and saying_res.status_code == 200:
+                        if saying_res is not None and saying_res.status_code == 200:
                             saying_data = saying_res.json()
                             # uapis.cn: item.content (daily) or content (random)
                             item = saying_data.get("item", {})
                             fetched = item.get("content", "") or saying_data.get("content", "")
                             if fetched:
-                                actual_content = fetched[:200]
+                                actual_content = fetched
                                 logger.info(f"Emos签到助手：一言获取成功: {actual_content}")
                             else:
                                 logger.warning("Emos签到助手：一言API返回但未提取到内容，使用静态附言")
                         else:
                             logger.warning(
                                 f"Emos签到助手：一言API请求失败，"
-                                f"状态码: {saying_res.status_code if saying_res else 'None'}，使用静态附言"
+                                f"状态码: {saying_res.status_code if saying_res is not None else 'None'}，使用静态附言"
                             )
                     except Exception as e:
                         logger.warning(f"Emos签到助手：获取一言失败，{e}，使用静态附言")
+
+                # Emos API 限制 content 不能大于 10 个字符，统一截断
+                if actual_content and len(actual_content) > self.SIGN_CONTENT_MAX_LENGTH:
+                    logger.info(
+                        f"Emos签到助手：签到附言超过 {self.SIGN_CONTENT_MAX_LENGTH} 字符限制，"
+                        f"截断: {actual_content!r} -> {actual_content[:self.SIGN_CONTENT_MAX_LENGTH]!r}"
+                    )
+                    actual_content = actual_content[:self.SIGN_CONTENT_MAX_LENGTH]
 
                 sign_url = f"{self._base_url}/api/user/sign"
                 if actual_content:
