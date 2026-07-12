@@ -3,11 +3,12 @@
     "name": "Emos签到助手",
     "description": "自动签到Emos站点，追踪萝卜收益，查看签到历史。支持自定义签到时间和附言。",
     "labels": "签到,Emos",
-    "version": "1.9",
+    "version": "1.10",
     "icon": "https://raw.githubusercontent.com/cn857/MoviePilot-Plugins/main/icons/emos.png",
     "author": "feng",
     "level": 2,
     "history": {
+      "v1.10": "修复Response真值检查导致4xx/5xx错误状态码被误报为None，补充响应体日志便于定位",
       "v1.9": "修复签到PUT请求被301/302重定向后降级为GET导致405报错（The GET method is not supported）",
       "v1.8": "修复「配置」按钮不显示：将 VCronField 替换为标准 VTextField，移除无效的 Cron 快捷按钮和详情页死按钮",
       "v1.7": "修复配置按钮显示问题：修正 VBtn 属性格式",
