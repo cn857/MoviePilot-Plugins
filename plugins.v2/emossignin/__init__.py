@@ -3,6 +3,7 @@ import time
 import random
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote, urljoin, urlparse, urlunparse, urlencode
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -30,7 +31,7 @@ class EmosSignIn(_PluginBase):
     plugin_name = "Emos签到助手"
     plugin_desc = "自动签到Emos站点，追踪萝卜收益，查看签到历史。"
     plugin_icon = "https://raw.githubusercontent.com/cn857/MoviePilot-Plugins/main/icons/emos.png"
-    plugin_version = "1.8"
+    plugin_version = "1.9"
     plugin_author = "feng"
     author_url = "https://github.com/cn857"
     plugin_config_prefix = "emossignin_"
@@ -435,8 +436,7 @@ class EmosSignIn(_PluginBase):
 
                 sign_url = f"{self._base_url}/api/user/sign"
                 if actual_content:
-                    import urllib.parse
-                    sign_url += f"?content={urllib.parse.quote(actual_content)}"
+                    sign_url += f"?content={quote(actual_content)}"
 
                 # 随机延迟 2-5 秒，模拟人为操作间隔
                 delay = random.uniform(2, 5)
@@ -444,13 +444,46 @@ class EmosSignIn(_PluginBase):
                 time.sleep(delay)
 
                 # 复用 GET 请求的 req 对象，最多重试 3 次，捕获真实异常
+                # 注意：requests 在跟随 301/302 重定向时会把 PUT 转为 GET（见
+                # Session.rebuild_method），导致服务端返回 405 "The GET method is
+                # not supported"。因此关闭自动重定向，手动跟随以保持 PUT 方法不变。
                 sign_res = None
                 for attempt in range(1, 4):
                     logger.info(
                         f"Emos签到助手：签到请求 第{attempt}次 PUT {sign_url}"
                     )
                     try:
-                        sign_res = req.put_res(sign_url, raise_exception=True)
+                        sign_res = req.put_res(
+                            sign_url, raise_exception=True, allow_redirects=False
+                        )
+                        # 手动跟随重定向，始终使用 PUT 方法
+                        redirects = 0
+                        while (
+                            sign_res
+                            and sign_res.status_code in (301, 302, 303, 307, 308)
+                            and redirects < 5
+                        ):
+                            location = sign_res.headers.get("Location", "")
+                            if not location:
+                                break
+                            sign_url = urljoin(sign_url, location)
+                            # 重定向 Location 若未携带 query，则保留原签到附言参数
+                            parsed = urlparse(sign_url)
+                            if not parsed.query and actual_content:
+                                sign_url = urlunparse(
+                                    parsed._replace(
+                                        query=urlencode({"content": actual_content})
+                                    )
+                                )
+                            logger.info(
+                                f"Emos签到助手：签到请求重定向到 {sign_url}（保持 PUT）"
+                            )
+                            sign_res = req.put_res(
+                                sign_url,
+                                raise_exception=True,
+                                allow_redirects=False,
+                            )
+                            redirects += 1
                     except Exception as e:
                         logger.error(f"Emos签到助手：第{attempt}次签到请求异常: {type(e).__name__}: {e}")
                     if sign_res is not None:
