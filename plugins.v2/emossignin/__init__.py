@@ -31,7 +31,7 @@ class EmosSignIn(_PluginBase):
     plugin_name = "Emos签到助手"
     plugin_desc = "自动签到Emos站点，追踪萝卜收益，查看签到历史。"
     plugin_icon = "https://raw.githubusercontent.com/cn857/MoviePilot-Plugins/main/icons/emos.png"
-    plugin_version = "1.11"
+    plugin_version = "1.12"
     plugin_author = "feng"
     author_url = "https://github.com/cn857"
     plugin_config_prefix = "emossignin_"
@@ -41,12 +41,16 @@ class EmosSignIn(_PluginBase):
     # 数据存储键
     DATA_KEY_HISTORY = "sign_history"
     DATA_KEY_STATS = "sign_stats"
+    DATA_KEY_USER_CACHE = "user_cache"  # 缓存 /api/user 结果，降低请求次数
 
     # 默认接口地址
     DEFAULT_BASE_URL = "https://emos.best"
 
     # Emos 签到附言最大长度（API 限制：content 不能大于 10 个字符）
     SIGN_CONTENT_MAX_LENGTH = 10
+
+    # 用户缓存 TTL（秒），默认 6 小时；手动刷新按钮可强制刷新
+    USER_CACHE_TTL = 6 * 3600
 
     # 运行时状态
     _scheduler: Optional[BackgroundScheduler] = None
@@ -121,6 +125,7 @@ class EmosSignIn(_PluginBase):
         signed_today = stats.get("last_signin_date") == today_str
         total_signins = stats.get("total_signins", 0)
         total_carrots = stats.get("total_carrots", 0)
+        continuous_days = stats.get("continuous_days", 0)
 
         return [
             {
@@ -158,7 +163,7 @@ class EmosSignIn(_PluginBase):
                 "content": [
                     {
                         "component": "VCol",
-                        "props": {"cols": 6},
+                        "props": {"cols": 4},
                         "content": [
                             {
                                 "component": "VCard",
@@ -186,7 +191,7 @@ class EmosSignIn(_PluginBase):
                     },
                     {
                         "component": "VCol",
-                        "props": {"cols": 6},
+                        "props": {"cols": 4},
                         "content": [
                             {
                                 "component": "VCard",
@@ -212,6 +217,34 @@ class EmosSignIn(_PluginBase):
                             },
                         ],
                     },
+                    {
+                        "component": "VCol",
+                        "props": {"cols": 4},
+                        "content": [
+                            {
+                                "component": "VCard",
+                                "props": {"variant": "outlined"},
+                                "content": [
+                                    {
+                                        "component": "VCardText",
+                                        "props": {},
+                                        "content": [
+                                            {
+                                                "component": "div",
+                                                "props": {"class": "text-caption text-medium-emphasis"},
+                                                "text": "连续签到",
+                                            },
+                                            {
+                                                "component": "div",
+                                                "props": {"class": "text-h5 font-weight-bold"},
+                                                "text": f"{continuous_days} 天",
+                                            },
+                                        ],
+                                    }
+                                ],
+                            },
+                        ],
+                    },
                 ],
             },
             {
@@ -227,7 +260,7 @@ class EmosSignIn(_PluginBase):
             {
                 "component": "div",
                 "props": {"class": "text-caption text-medium-emphasis mt-4 text-center"},
-                "text": "💡 点击插件卡片上的齿轮图标可修改配置。",
+                "text": "💡 点击插件卡片上的齿轮图标可修改配置；状态页使用缓存，可点击「刷新状态」强制更新。",
             },
         ]
 
@@ -268,6 +301,13 @@ class EmosSignIn(_PluginBase):
                 "methods": ["POST"],
                 "auth": "bear",
                 "summary": "手动执行签到",
+            },
+            {
+                "path": "/refresh_status",
+                "endpoint": self.refresh_status_api,
+                "methods": ["POST"],
+                "auth": "bear",
+                "summary": "手动刷新签到状态",
             },
             {
                 "path": "/history",
@@ -382,12 +422,10 @@ class EmosSignIn(_PluginBase):
             try:
                 req = self._request()
 
-                # 单请求同时完成 Token 验证 + 签到状态检查
-                user_res = req.get_res(f"{self._base_url}/api/user")
-                if user_res is None or user_res.status_code != 200:
-                    logger.error(
-                        f"Emos签到助手：Token 验证失败，状态码: {user_res.status_code if user_res is not None else 'None'}"
-                    )
+                # 单请求同时完成 Token 验证 + 签到状态检查（结果写入缓存）
+                user_data = self._fetch_user_info(req, force=True)
+                if user_data is None:
+                    logger.error("Emos签到助手：Token 验证失败或网络异常，签到未执行")
                     if self._notify:
                         self.post_message(
                             title="Emos签到助手",
@@ -396,13 +434,16 @@ class EmosSignIn(_PluginBase):
                         )
                     return
 
-                user_data = user_res.json()
                 sign_info = user_data.get("sign")
 
                 # API 返回 sign 不为 null 说明今天已签到
                 if sign_info is not None:
                     logger.info("Emos签到助手：今日已签到（API 返回 sign 非 null）")
                     stats["last_signin_date"] = today_str
+                    # 同步连续签到天数到本地统计
+                    detail = self._extract_sign_detail(sign_info)
+                    if detail.get("continuous_days") is not None:
+                        stats["continuous_days"] = detail["continuous_days"]
                     self.save_data(self.DATA_KEY_STATS, stats)
                     return
 
@@ -458,6 +499,7 @@ class EmosSignIn(_PluginBase):
                 # 注意：requests 在跟随 301/302 重定向时会把 PUT 转为 GET（见
                 # Session.rebuild_method），导致服务端返回 405 "The GET method is
                 # not supported"。因此关闭自动重定向，手动跟随以保持 PUT 方法不变。
+                # 401 Token 失效不重试；422 重复签到视为成功。
                 sign_res = None
                 for attempt in range(1, 4):
                     logger.info(
@@ -497,6 +539,10 @@ class EmosSignIn(_PluginBase):
                             redirects += 1
                     except Exception as e:
                         logger.error(f"Emos签到助手：第{attempt}次签到请求异常: {type(e).__name__}: {e}")
+                    # 401 Token 失效：立即停止重试
+                    if sign_res is not None and sign_res.status_code == 401:
+                        logger.error("Emos签到助手：Token 已失效（401），停止重试，请重新获取密钥")
+                        break
                     if sign_res is not None:
                         break
                     if attempt < 3:
@@ -505,6 +551,20 @@ class EmosSignIn(_PluginBase):
                         time.sleep(wait)
                     else:
                         logger.error("Emos签到助手：签到请求 3 次均返回 None 或异常，请检查网络或 Emos 服务状态")
+
+                # 422 重复签到：视为已成功，回写本地状态并刷新缓存
+                if sign_res is not None and sign_res.status_code == 422:
+                    resp_body = ""
+                    try:
+                        resp_body = sign_res.text[:500]
+                    except Exception:
+                        pass
+                    logger.info(f"Emos签到助手：服务端返回 422（{resp_body}），判定为今日已签到")
+                    stats["last_signin_date"] = today_str
+                    self.save_data(self.DATA_KEY_STATS, stats)
+                    # 刷新用户缓存以同步服务端 sign 字段
+                    self._fetch_user_info(req, force=True)
+                    return
 
                 if sign_res is None or sign_res.status_code != 200:
                     status_code = sign_res.status_code if sign_res is not None else "None"
@@ -519,27 +579,39 @@ class EmosSignIn(_PluginBase):
                         + (f"，响应: {resp_body}" if resp_body else "")
                     )
                     if self._notify:
+                        notify_text = f"签到失败，HTTP 状态码: {status_code}"
+                        if status_code == 401:
+                            notify_text = "Token 已失效，请重新获取密钥"
                         self.post_message(
                             title="Emos签到助手",
                             mtype=NotificationType.SiteMessage,
-                            text=f"签到失败，HTTP 状态码: {status_code}",
+                            text=notify_text,
                         )
                     return
 
                 sign_data = sign_res.json()
-                carrot_earned = self._extract_carrot(sign_data)
+                # 优先精确解析签到详情，回退到模糊的萝卜提取
+                detail = self._extract_sign_detail(sign_data)
+                carrot_earned = detail.get("earn_point")
+                if carrot_earned is None:
+                    carrot_earned = self._extract_carrot(sign_data)
                 if carrot_earned == 0:
                     logger.warning(
                         f"Emos签到助手：未能从签到响应中提取萝卜数量，"
                         f"原始响应: {str(sign_data)[:500]}"
                     )
+                continuous_days = detail.get("continuous_days")
+                sign_at = detail.get("sign_at")
 
-                # Step 4: 记录历史与统计
+                # Step 4: 记录历史与统计（优先用服务端返回的 sign_at 时间）
+                record_timestamp = sign_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 record = {
                     "date": today_str,
                     "carrot_earned": carrot_earned,
                     "content": actual_content,
-                    "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "timestamp": record_timestamp,
+                    "continuous_days": continuous_days,
+                    "sign_index": detail.get("sign_index"),
                 }
                 history = self.get_data(self.DATA_KEY_HISTORY) or []
                 history.insert(0, record)
@@ -550,20 +622,31 @@ class EmosSignIn(_PluginBase):
                 stats["last_signin_date"] = today_str
                 stats["total_signins"] = stats.get("total_signins", 0) + 1
                 stats["total_carrots"] = stats.get("total_carrots", 0) + carrot_earned
+                if continuous_days is not None:
+                    stats["continuous_days"] = continuous_days
                 self.save_data(self.DATA_KEY_STATS, stats)
 
-                logger.info(f"Emos签到助手：签到成功，获得 {carrot_earned} 萝卜")
+                # 签到成功后刷新用户缓存，让状态页立即可用且不再请求 API
+                self._fetch_user_info(req, force=True)
+
+                logger.info(
+                    f"Emos签到助手：签到成功，获得 {carrot_earned} 萝卜"
+                    + (f"，连续 {continuous_days} 天" if continuous_days is not None else "")
+                )
 
                 if self._notify:
+                    notify_lines = [
+                        "签到成功！",
+                        f"今日获得: {carrot_earned} 萝卜",
+                        f"累计签到: {stats['total_signins']} 次",
+                        f"累计萝卜: {stats['total_carrots']}",
+                    ]
+                    if continuous_days is not None:
+                        notify_lines.append(f"连续签到: {continuous_days} 天")
                     self.post_message(
                         title="Emos签到助手",
                         mtype=NotificationType.SiteMessage,
-                        text=(
-                            f"签到成功！\n"
-                            f"今日获得: {carrot_earned} 萝卜\n"
-                            f"累计签到: {stats['total_signins']} 次\n"
-                            f"累计萝卜: {stats['total_carrots']}"
-                        ),
+                        text="\n".join(notify_lines),
                     )
 
             except Exception as e:
@@ -625,29 +708,82 @@ class EmosSignIn(_PluginBase):
 
         return 0
 
+    @staticmethod
+    def _extract_sign_detail(response_data: dict) -> dict:
+        """精确解析签到响应，返回 earn_point / continuous_days / sign_at / sign_index。
+        Emos 签到 PUT 响应或 /api/user 的 sign 字段结构示例：
+            {"sign_index":1285,"sign_at":"2026-07-12 13:52:41",
+             "earn_point":2,"continuous_days":80}
+        """
+        if not isinstance(response_data, dict):
+            return {}
+        result: Dict[str, Any] = {}
+        for key in ("earn_point", "continuous_days", "sign_index", "sign_at"):
+            val = response_data.get(key)
+            if val is not None:
+                result[key] = val
+        return result
+
+    # ── 用户缓存（降低 /api/user 请求次数） ────────────────
+
+    def _save_user_cache(self, user_info: dict, sign_detail: Optional[dict] = None):
+        """写入用户信息缓存（含时间戳）。签到成功后会调用。"""
+        cache = {
+            "user_info": user_info or {},
+            "sign_detail": sign_detail or {},
+            "cached_at": datetime.now().isoformat(),
+        }
+        self.save_data(self.DATA_KEY_USER_CACHE, cache)
+
+    def _load_user_cache(self) -> Tuple[Optional[dict], Optional[dict], Optional[str]]:
+        """读取未过期的用户缓存。返回 (user_info, sign_detail, cached_at)；
+        缓存缺失或已过期均返回 (None, None, None)。"""
+        cache = self.get_data(self.DATA_KEY_USER_CACHE) or {}
+        if not cache:
+            return None, None, None
+        cached_at = cache.get("cached_at")
+        if not cached_at:
+            return None, None, None
+        try:
+            cached_time = datetime.fromisoformat(cached_at)
+        except (ValueError, TypeError):
+            return None, None, None
+        if (datetime.now() - cached_time).total_seconds() > self.USER_CACHE_TTL:
+            return None, None, None
+        return cache.get("user_info"), cache.get("sign_detail"), cached_at
+
+    def _fetch_user_info(self, req: RequestUtils, force: bool = False) -> Optional[dict]:
+        """获取用户信息：优先读缓存，缓存未命中或 force=True 时请求 API。
+        若请求成功会回写缓存。"""
+        if not force:
+            user_info, _, _ = self._load_user_cache()
+            if user_info is not None:
+                return user_info
+        if not self._token:
+            return None
+        try:
+            res = req.get_res(f"{self._base_url}/api/user")
+            if res is not None and res.status_code == 200:
+                user_info = res.json()
+                sign_detail = user_info.get("sign")
+                self._save_user_cache(user_info, sign_detail)
+                return user_info
+        except Exception as e:
+            logger.warning(f"Emos签到助手：获取用户信息失败 - {e}")
+        return None
+
     # ── API 端点处理器 ────────────────────────────────────
 
     def get_status_api(self) -> schemas.Response:
-        """返回当前签到状态、统计和用户信息。"""
+        """返回当前签到状态、统计和用户信息（优先读缓存，降低请求次数）。"""
         try:
             stats = self.get_data(self.DATA_KEY_STATS) or {}
             today_str = date.today().isoformat()
             signed_today = stats.get("last_signin_date") == today_str
 
-            # 尝试获取实时用户信息
-            user_info = None
-            if self._token:
-                try:
-                    req = self._request()
-                    res = req.get_res(f"{self._base_url}/api/user")
-                    if res is not None and res.status_code == 200:
-                        user_info = res.json()
-                except Exception:
-                    pass
-
-            sign_status = None
-            if user_info:
-                sign_status = user_info.get("sign")
+            # 优先读缓存，避免每次打开状态页都请求 /api/user
+            user_info, sign_detail, cached_at = self._load_user_cache()
+            sign_status = sign_detail if user_info is not None else None
 
             return schemas.Response(
                 success=True,
@@ -660,6 +796,7 @@ class EmosSignIn(_PluginBase):
                         "total_signins": stats.get("total_signins", 0),
                         "total_carrots": stats.get("total_carrots", 0),
                         "last_signin_date": stats.get("last_signin_date"),
+                        "continuous_days": stats.get("continuous_days", 0),
                     },
                     "config": {
                         "base_url": self._base_url,
@@ -673,13 +810,31 @@ class EmosSignIn(_PluginBase):
                             "size_upload": user_info.get("size_upload"),
                             "invite_remaining": user_info.get("invite_remaining"),
                         }
-                        if user_info
+                        if user_info is not None
                         else None
                     ),
+                    "cache": {
+                        "cached_at": cached_at,
+                        "is_cached": cached_at is not None,
+                    },
                 },
             )
         except Exception as e:
             logger.error(f"Emos签到助手：获取状态失败 - {e}")
+            return schemas.Response(success=False, message=str(e))
+
+    def refresh_status_api(self) -> schemas.Response:
+        """手动刷新签到状态：强制请求 /api/user 并刷新缓存。"""
+        try:
+            if not self._token:
+                return schemas.Response(success=False, message="未配置 Token")
+            req = self._request()
+            user_info = self._fetch_user_info(req, force=True)
+            if user_info is None:
+                return schemas.Response(success=False, message="刷新失败，请检查网络或 Token")
+            return self.get_status_api()
+        except Exception as e:
+            logger.error(f"Emos签到助手：刷新状态失败 - {e}")
             return schemas.Response(success=False, message=str(e))
 
     def trigger_sign_api(self) -> schemas.Response:
