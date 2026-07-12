@@ -31,7 +31,7 @@ class EmosSignIn(_PluginBase):
     plugin_name = "Emos签到助手"
     plugin_desc = "自动签到Emos站点，追踪萝卜收益，查看签到历史。"
     plugin_icon = "https://raw.githubusercontent.com/cn857/MoviePilot-Plugins/main/icons/emos.png"
-    plugin_version = "1.9"
+    plugin_version = "1.10"
     plugin_author = "feng"
     author_url = "https://github.com/cn857"
     plugin_config_prefix = "emossignin_"
@@ -343,11 +343,11 @@ class EmosSignIn(_PluginBase):
             try:
                 req = self._request()
                 res = req.get_res(f"{self._base_url}/api/sign/check")
-                if res and res.status_code == 200:
+                if res is not None and res.status_code == 200:
                     logger.info("Emos签到助手：Token 验证成功")
                 else:
                     logger.warning(
-                        f"Emos签到助手：Token 验证失败，状态码: {res.status_code if res else 'None'}"
+                        f"Emos签到助手：Token 验证失败，状态码: {res.status_code if res is not None else 'None'}"
                     )
                     if self._notify:
                         self.post_message(
@@ -381,9 +381,9 @@ class EmosSignIn(_PluginBase):
 
                 # 单请求同时完成 Token 验证 + 签到状态检查
                 user_res = req.get_res(f"{self._base_url}/api/user")
-                if not user_res or user_res.status_code != 200:
+                if user_res is None or user_res.status_code != 200:
                     logger.error(
-                        f"Emos签到助手：Token 验证失败，状态码: {user_res.status_code if user_res else 'None'}"
+                        f"Emos签到助手：Token 验证失败，状态码: {user_res.status_code if user_res is not None else 'None'}"
                     )
                     if self._notify:
                         self.post_message(
@@ -459,7 +459,7 @@ class EmosSignIn(_PluginBase):
                         # 手动跟随重定向，始终使用 PUT 方法
                         redirects = 0
                         while (
-                            sign_res
+                            sign_res is not None
                             and sign_res.status_code in (301, 302, 303, 307, 308)
                             and redirects < 5
                         ):
@@ -495,9 +495,18 @@ class EmosSignIn(_PluginBase):
                     else:
                         logger.error("Emos签到助手：签到请求 3 次均返回 None 或异常，请检查网络或 Emos 服务状态")
 
-                if not sign_res or sign_res.status_code != 200:
-                    status_code = sign_res.status_code if sign_res else "None"
-                    logger.error(f"Emos签到助手：签到请求失败，HTTP {status_code}")
+                if sign_res is None or sign_res.status_code != 200:
+                    status_code = sign_res.status_code if sign_res is not None else "None"
+                    resp_body = ""
+                    if sign_res is not None:
+                        try:
+                            resp_body = sign_res.text[:500]
+                        except Exception:
+                            pass
+                    logger.error(
+                        f"Emos签到助手：签到请求失败，HTTP {status_code}"
+                        + (f"，响应: {resp_body}" if resp_body else "")
+                    )
                     if self._notify:
                         self.post_message(
                             title="Emos签到助手",
@@ -620,7 +629,7 @@ class EmosSignIn(_PluginBase):
                 try:
                     req = self._request()
                     res = req.get_res(f"{self._base_url}/api/user")
-                    if res and res.status_code == 200:
+                    if res is not None and res.status_code == 200:
                         user_info = res.json()
                 except Exception:
                     pass
