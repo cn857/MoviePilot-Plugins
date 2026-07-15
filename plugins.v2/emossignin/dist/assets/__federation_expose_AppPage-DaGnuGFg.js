@@ -1,11 +1,15 @@
-import { importShared } from './__federation_fn_import-JrT3xvdd.js';
+import { importShared } from './__federation_fn_import-DGkOxj3c.js';
 
 /**
  * 从 MoviePilot API 包装器中提取实际响应数据。
  * 兼容 {success, data} 包装形态和原始响应两种格式。
  */
 function unwrapResponse(response) {
-  if (response && Object.prototype.hasOwnProperty.call(response, 'data') && response.success !== undefined) {
+  if (
+    response &&
+    Object.prototype.hasOwnProperty.call(response, 'data') &&
+    response.success !== undefined
+  ) {
     return response.data
   }
   return response?.data ?? response
@@ -57,7 +61,7 @@ function formatDateTime(ts) {
   try {
     const d = new Date(ts);
     if (isNaN(d.getTime())) return ts
-    const pad = n => String(n).padStart(2, '0');
+    const pad = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
   } catch {
     return ts
@@ -89,6 +93,7 @@ const _hoisted_10$1 = { class: "text-body-1" };
 const _hoisted_11$1 = { class: "text-body-1" };
 const _hoisted_12 = { class: "text-body-2" };
 const _hoisted_13 = { class: "text-body-2" };
+const _hoisted_14 = { class: "text-body-2" };
 
 const {computed: computed$2} = await importShared('vue');
 
@@ -127,22 +132,26 @@ const userInfo = computed$2(() => props.statusData.user_info || null);
 const signedToday = computed$2(() => props.statusData.signed_today);
 const tokenConfigured = computed$2(() => props.statusData.token_configured);
 const signStatus = computed$2(() => props.statusData.sign_status);
-computed$2(() => props.statusData.enabled);
 
 const statusText = computed$2(() => {
-  if (!tokenConfigured) return '未配置密钥'
+  if (!tokenConfigured.value) return '未配置密钥'
   if (signedToday.value) return '今日已签到'
   return '今日未签到'
 });
 
 const statusColor = computed$2(() => {
-  if (!tokenConfigured) return 'grey'
+  if (!tokenConfigured.value) return 'grey'
   if (signedToday.value) return 'success'
   return 'warning'
 });
 
 const canSign = computed$2(() => {
-  return tokenConfigured && !signedToday.value && !props.signing && !props.loading
+  return (
+    tokenConfigured.value &&
+    !signedToday.value &&
+    !props.signing &&
+    !props.loading
+  )
 });
 
 const lastSigninDisplay = computed$2(() => {
@@ -182,8 +191,7 @@ return (_ctx, _cache) => {
           type: "error",
           variant: "tonal",
           class: "mb-3",
-          closable: "",
-          "onUpdate:modelValue": () => {}
+          closable: ""
         }, {
           default: _withCtx$1(() => [
             _createTextVNode$1(_toDisplayString$1(__props.error), 1)
@@ -208,13 +216,13 @@ return (_ctx, _cache) => {
       : _createCommentVNode$2("", true),
     _createVNode$1(_component_VCard, {
       class: "mb-4",
-      border: true
+      border: ""
     }, {
       default: _withCtx$1(() => [
         _createVNode$1(_component_VCardItem, null, {
           default: _withCtx$1(() => [
             _createVNode$1(_component_VCardTitle, null, {
-              default: _withCtx$1(() => [...(_cache[1] || (_cache[1] = [
+              default: _withCtx$1(() => [...(_cache[2] || (_cache[2] = [
                 _createTextVNode$1("签到状态", -1)
               ]))]),
               _: 1
@@ -254,6 +262,18 @@ return (_ctx, _cache) => {
               ]),
               _: 1
             }, 8, ["disabled", "loading"]),
+            _createVNode$1(_component_VBtn, {
+              class: "ml-2",
+              variant: "text",
+              loading: __props.loading,
+              "prepend-icon": "mdi-refresh",
+              onClick: _cache[1] || (_cache[1] = $event => (emit('refresh')))
+            }, {
+              default: _withCtx$1(() => [...(_cache[3] || (_cache[3] = [
+                _createTextVNode$1(" 刷新 ", -1)
+              ]))]),
+              _: 1
+            }, 8, ["loading"]),
             (!tokenConfigured.value)
               ? (_openBlock$2(), _createElementBlock$1("span", _hoisted_4$1, " 请先在插件设置中配置密钥 "))
               : (signedToday.value)
@@ -267,13 +287,13 @@ return (_ctx, _cache) => {
     }),
     _createVNode$1(_component_VCard, {
       class: "mb-4",
-      border: true
+      border: ""
     }, {
       default: _withCtx$1(() => [
         _createVNode$1(_component_VCardItem, null, {
           default: _withCtx$1(() => [
             _createVNode$1(_component_VCardTitle, null, {
-              default: _withCtx$1(() => [...(_cache[2] || (_cache[2] = [
+              default: _withCtx$1(() => [...(_cache[4] || (_cache[4] = [
                 _createTextVNode$1("萝卜统计", -1)
               ]))]),
               _: 1
@@ -291,7 +311,7 @@ return (_ctx, _cache) => {
                 }, {
                   default: _withCtx$1(() => [
                     _createElementVNode$1("div", _hoisted_6$1, _toDisplayString$1(_unref$1(formatCarrots)(stats.value.total_carrots)), 1),
-                    _cache[3] || (_cache[3] = _createElementVNode$1("div", { class: "text-body-2 text-medium-emphasis" }, "累计萝卜", -1))
+                    _cache[5] || (_cache[5] = _createElementVNode$1("div", { class: "text-body-2 text-medium-emphasis" }, "累计萝卜", -1))
                   ]),
                   _: 1
                 }),
@@ -301,7 +321,7 @@ return (_ctx, _cache) => {
                 }, {
                   default: _withCtx$1(() => [
                     _createElementVNode$1("div", _hoisted_7$1, _toDisplayString$1(stats.value.total_signins || 0), 1),
-                    _cache[4] || (_cache[4] = _createElementVNode$1("div", { class: "text-body-2 text-medium-emphasis" }, "签到次数", -1))
+                    _cache[6] || (_cache[6] = _createElementVNode$1("div", { class: "text-body-2 text-medium-emphasis" }, "签到次数", -1))
                   ]),
                   _: 1
                 }),
@@ -327,13 +347,13 @@ return (_ctx, _cache) => {
       ? (_openBlock$2(), _createBlock$2(_component_VCard, {
           key: 3,
           class: "mb-4",
-          border: true
+          border: ""
         }, {
           default: _withCtx$1(() => [
             _createVNode$1(_component_VCardItem, null, {
               default: _withCtx$1(() => [
                 _createVNode$1(_component_VCardTitle, null, {
-                  default: _withCtx$1(() => [...(_cache[5] || (_cache[5] = [
+                  default: _withCtx$1(() => [...(_cache[7] || (_cache[7] = [
                     _createTextVNode$1("用户信息", -1)
                   ]))]),
                   _: 1
@@ -352,7 +372,7 @@ return (_ctx, _cache) => {
                           sm: "4"
                         }, {
                           default: _withCtx$1(() => [
-                            _cache[6] || (_cache[6] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "笔名", -1)),
+                            _cache[8] || (_cache[8] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "笔名", -1)),
                             _createElementVNode$1("div", _hoisted_9$1, _toDisplayString$1(userInfo.value.pseudonym), 1)
                           ]),
                           _: 1
@@ -365,7 +385,7 @@ return (_ctx, _cache) => {
                           sm: "4"
                         }, {
                           default: _withCtx$1(() => [
-                            _cache[7] || (_cache[7] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "上传量", -1)),
+                            _cache[9] || (_cache[9] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "上传量", -1)),
                             _createElementVNode$1("div", _hoisted_10$1, _toDisplayString$1(_unref$1(formatBytes)(userInfo.value.size_upload)), 1)
                           ]),
                           _: 1
@@ -378,7 +398,7 @@ return (_ctx, _cache) => {
                           sm: "4"
                         }, {
                           default: _withCtx$1(() => [
-                            _cache[8] || (_cache[8] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "可邀请人数", -1)),
+                            _cache[10] || (_cache[10] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "可邀请人数", -1)),
                             _createElementVNode$1("div", _hoisted_11$1, _toDisplayString$1(userInfo.value.invite_remaining), 1)
                           ]),
                           _: 1
@@ -394,12 +414,12 @@ return (_ctx, _cache) => {
           _: 1
         }))
       : _createCommentVNode$2("", true),
-    _createVNode$1(_component_VCard, { border: true }, {
+    _createVNode$1(_component_VCard, { border: "" }, {
       default: _withCtx$1(() => [
         _createVNode$1(_component_VCardItem, null, {
           default: _withCtx$1(() => [
             _createVNode$1(_component_VCardTitle, null, {
-              default: _withCtx$1(() => [...(_cache[9] || (_cache[9] = [
+              default: _withCtx$1(() => [...(_cache[11] || (_cache[11] = [
                 _createTextVNode$1("当前配置", -1)
               ]))]),
               _: 1
@@ -416,7 +436,7 @@ return (_ctx, _cache) => {
                   sm: "6"
                 }, {
                   default: _withCtx$1(() => [
-                    _cache[10] || (_cache[10] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "接口地址", -1)),
+                    _cache[12] || (_cache[12] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "接口地址", -1)),
                     _createElementVNode$1("div", _hoisted_12, _toDisplayString$1(config.value.base_url || '未配置'), 1)
                   ]),
                   _: 1
@@ -426,7 +446,7 @@ return (_ctx, _cache) => {
                   sm: "3"
                 }, {
                   default: _withCtx$1(() => [
-                    _cache[11] || (_cache[11] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "定时任务", -1)),
+                    _cache[13] || (_cache[13] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "定时任务", -1)),
                     _createElementVNode$1("div", _hoisted_13, _toDisplayString$1(config.value.cron || '未配置'), 1)
                   ]),
                   _: 1
@@ -436,7 +456,7 @@ return (_ctx, _cache) => {
                   sm: "3"
                 }, {
                   default: _withCtx$1(() => [
-                    _cache[12] || (_cache[12] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "通知", -1)),
+                    _cache[14] || (_cache[14] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "通知", -1)),
                     _createVNode$1(_component_VChip, {
                       color: config.value.notify ? 'success' : 'grey',
                       size: "x-small",
@@ -455,8 +475,8 @@ return (_ctx, _cache) => {
                   sm: "6"
                 }, {
                   default: _withCtx$1(() => [
-                    _cache[13] || (_cache[13] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "签到附言", -1)),
-                    _createElementVNode$1("div", _hoisted_13, _toDisplayString$1(config.value.sign_content || '（未设置，留空则默认签到）'), 1)
+                    _cache[15] || (_cache[15] = _createElementVNode$1("div", { class: "text-subtitle-2 text-medium-emphasis" }, "签到附言", -1)),
+                    _createElementVNode$1("div", _hoisted_14, _toDisplayString$1(config.value.sign_content || '（未设置，留空则默认签到）'), 1)
                   ]),
                   _: 1
                 })
@@ -490,16 +510,13 @@ const _hoisted_6 = { class: "d-flex justify-space-between align-center mb-2" };
 const _hoisted_7 = { class: "text-caption text-medium-emphasis" };
 const _hoisted_8 = {
   key: 0,
-  class: "text-body-2 mt-2"
+  class: "text-body-2 mt-1"
 };
 const _hoisted_9 = { class: "text-primary font-weight-medium" };
-const _hoisted_10 = {
-  key: 0,
-  class: "text-body-2"
-};
+const _hoisted_10 = { key: 0 };
 const _hoisted_11 = {
   key: 1,
-  class: "text-medium-emphasis text-caption"
+  class: "text-medium-emphasis"
 };
 
 const {computed: computed$1,onMounted: onMounted$1,ref: ref$1} = await importShared('vue');
@@ -539,6 +556,10 @@ const columns = [
   { key: 'timestamp', title: '签到时间', width: '180px' },
 ];
 
+const totalCarrots = computed$1(() =>
+  history.value.reduce((sum, r) => sum + Number(r.carrot_earned || 0), 0),
+);
+
 async function loadHistory() {
   loading.value = true;
   error.value = '';
@@ -555,7 +576,6 @@ async function loadHistory() {
 }
 
 __expose({ loadHistory });
-
 onMounted$1(loadHistory);
 
 return (_ctx, _cache) => {
@@ -588,7 +608,7 @@ return (_ctx, _cache) => {
       ? (_openBlock$1(), _createBlock$1(_component_VCard, {
           key: 2,
           class: "mb-4",
-          border: true,
+          border: "",
           color: "surface"
         }, {
           default: _withCtx(() => [
@@ -596,7 +616,7 @@ return (_ctx, _cache) => {
               default: _withCtx(() => [
                 _createElementVNode("span", _hoisted_3, [
                   _createTextVNode(" 共 " + _toDisplayString(total.value) + " 条签到记录，累计获得 ", 1),
-                  _createElementVNode("strong", null, _toDisplayString(_unref(formatCarrots)(history.value.reduce((sum, r) => sum + Number(r.carrot_earned || 0), 0))), 1),
+                  _createElementVNode("strong", null, _toDisplayString(_unref(formatCarrots)(totalCarrots.value)), 1),
                   _cache[0] || (_cache[0] = _createTextVNode(" 萝卜 ", -1))
                 ])
               ]),
@@ -606,7 +626,7 @@ return (_ctx, _cache) => {
           _: 1
         }))
       : _createCommentVNode$1("", true),
-    _createVNode(_component_VCard, { border: true }, {
+    _createVNode(_component_VCard, { border: "" }, {
       default: _withCtx(() => [
         (loading.value)
           ? (_openBlock$1(), _createBlock$1(_component_VCardText, {
@@ -640,7 +660,10 @@ return (_ctx, _cache) => {
                     return (_openBlock$1(), _createBlock$1(_component_VCard, {
                       key: index,
                       variant: "flat",
-                      class: _normalizeClass(["border-b-sm px-4 py-3", { 'border-b': index < history.value.length - 1 }])
+                      class: _normalizeClass([
+              'border-b-sm px-4 py-3',
+              { 'border-b': index < history.value.length - 1 },
+            ])
                     }, {
                       default: _withCtx(() => [
                         _createElementVNode("div", _hoisted_6, [
@@ -775,10 +798,28 @@ async function triggerSignIn() {
   success.value = '';
   try {
     const response = await props.api.post(`${pluginBase.value}/sign`);
-    statusData.value = unwrapResponse(response) || statusData.value;
-    if (statusData.value.signed_today) {
-      success.value = '签到成功！';
+    const payload = unwrapResponse(response) || statusData.value;
+    // sign API may return status payload nested or flat with action/message
+    if (payload && typeof payload === 'object') {
+      if (payload.stats || payload.signed_today !== undefined) {
+        statusData.value = { ...statusData.value, ...payload };
+      } else if (payload.data && typeof payload.data === 'object') {
+        statusData.value = { ...statusData.value, ...payload.data };
+      }
     }
+    const action = payload?.action || payload?.last_sign?.action;
+    const msg = payload?.message || payload?.last_sign?.message || '';
+    if (action === 'signed') {
+      success.value = msg || '签到成功！';
+    } else if (action === 'already_signed') {
+      success.value = msg || '今日已签到';
+    } else if (payload?.signed_today || statusData.value?.signed_today) {
+      success.value = msg || '今日已签到';
+    } else if (msg) {
+      error.value = msg;
+    }
+    // 签到后刷新一次完整状态
+    await loadStatus();
   } catch (err) {
     error.value = err?.message || '签到请求失败';
   } finally {

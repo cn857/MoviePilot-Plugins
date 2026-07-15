@@ -43,7 +43,43 @@
 
 Emos API 参考文档见 [docs/emos_api.md](./docs/emos_api.md)。
 
+
+## 前端开发
+
+Vue 联邦前端源码位于 [`plugins.v2/emossignin/frontend`](./plugins.v2/emossignin/frontend)。
+
+```bash
+cd plugins.v2/emossignin/frontend
+pnpm install   # 或 npm install
+pnpm build     # 产物输出到 ../dist/assets（含 remoteEntry.js）
+```
+
+MoviePilot 通过 `get_render_mode()` 加载 `dist/assets`，构建后无需改后端路径。
+
 ## 版本历史
+
+### v1.15
+
+- **修复** 一言附言实际可用性：不再只请求 `mode=daily`（常返回超长英文，截断到 10 字后像乱码/未生效）
+- **优化** 多端点回退（`mode=random&lang=zh`、`/api/v1/saying` 等），优先短中文；兼容 `item.content` / `content` / `text` 多种响应
+- **优化** 日志输出最终提交的 `content`，便于排查是否成功带上附言
+
+### v1.14
+
+- **新增** 前端源码仓库化：`plugins.v2/emossignin/frontend`（Vue 3 + Vite + Module Federation）
+- **新增** Cron 热更新：保存配置或调用 `/set_cron` 后立即重注册定时任务，无需关闭再开启插件
+- **调整** 定时任务改由插件内 `BackgroundScheduler` 管理（`get_service` 不再重复注册，避免双触发）
+- **优化** 状态页增加「刷新」按钮；签到结果兼容 `action`/`message` 语义
+
+### v1.13
+
+- **重构** 统一 `SignResult` 动作语义（`signed` / `already_signed` / `skipped` / `failed`）
+- **修复** `GET /status` 缓存过期自动回源，状态页不再空白（兼容仅调用 `/status` 的前端）
+- **修复** 未签到时 `sign` 存 `null` 而非空对象，避免前端误判
+- **修复** 422 区分「重复签到」与「参数校验失败」，附言错误不再误标已签到
+- **优化** 历史按日去重、业务日固定东八区、Cron 校验、签到延迟移出锁外
+- **清理** 无用 `BackgroundScheduler` 代码
+
 
 ### v1.8
 

@@ -1,5 +1,5 @@
-import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import _sfc_main$1 from './__federation_expose_AppPage-CDVsSqCJ.js';
+import { importShared } from './__federation_fn_import-DGkOxj3c.js';
+import _sfc_main$1 from './__federation_expose_AppPage-DaGnuGFg.js';
 
 const {createElementVNode:_createElementVNode,createVNode:_createVNode,openBlock:_openBlock,createElementBlock:_createElementBlock} = await importShared('vue');
 
@@ -17,6 +17,8 @@ const _sfc_main = {
   },
 },
   setup(__props) {
+
+
 
 return (_ctx, _cache) => {
   return (_openBlock(), _createElementBlock("div", null, [
