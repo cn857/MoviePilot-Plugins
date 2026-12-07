@@ -7,6 +7,8 @@
     "icon": "https://raw.githubusercontent.com/cn857/MoviePilot-Plugins/main/icons/emos.png",
     "author": "feng",
     "level": 2,
+    "system_version": "<3.0.0",
+    "v3": false,
     "history": {
       "v1.15": "修复一言附言：优先中文短句接口，多端点回退与响应解析，避免 mode=daily 长英文被截断成乱码导致像未提交",
       "v1.14": "前端源码入库（Vue3+Vite+Federation）；Cron 热更新：配置保存/set_cron 立即生效，插件内 BackgroundScheduler 管理调度；状态页增加刷新按钮",

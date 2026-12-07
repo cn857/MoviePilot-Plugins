@@ -44,12 +44,17 @@
 Emos API 参考文档见 [docs/emos_api.md](./docs/emos_api.md)。
 
 
+## 目录与版本支持
+
+- **MoviePilot V3**：[`plugins.v3/emossignin`](./plugins.v3/emossignin)（索引 [`package.v3.json`](./package.v3.json)，当前版本 `v2.0.0`，要求 `system_version >= 3.0.0`）
+- **MoviePilot V2**：[`plugins.v2/emossignin`](./plugins.v2/emossignin)（索引 [`package.v2.json`](./package.v2.json)，历史版本 `v1.15`，声明 `v3: false`）
+
 ## 前端开发
 
-Vue 联邦前端源码位于 [`plugins.v2/emossignin/frontend`](./plugins.v2/emossignin/frontend)。
+V3 Vue 联邦前端源码位于 [`plugins.v3/emossignin/frontend`](./plugins.v3/emossignin/frontend)（V2 历史源码保留于 [`plugins.v2/emossignin/frontend`](./plugins.v2/emossignin/frontend)）。
 
 ```bash
-cd plugins.v2/emossignin/frontend
+cd plugins.v3/emossignin/frontend
 pnpm install   # 或 npm install
 pnpm build     # 产物输出到 ../dist/assets（含 remoteEntry.js）
 ```
@@ -57,6 +62,15 @@ pnpm build     # 产物输出到 ../dist/assets（含 remoteEntry.js）
 MoviePilot 通过 `get_render_mode()` 加载 `dist/assets`，构建后无需改后端路径。
 
 ## 版本历史
+
+### v2.0.0
+
+- **适配 V3**：新增 `plugins.v3/emossignin` 专用实现与 `package.v3.json`（`system_version >= 3.0.0`），原 `package.v2.json` 标记 `v3: false` 保持 V2 兼容
+- **重构**：迁移至 `app.sdk.*` 稳定接口，移除自建 `BackgroundScheduler`，改用 `get_service()` + `add_plugin_once_job()`，支持虚拟分身实例隔离
+- **规范**：为全部 `get_api()` 端点声明 Pydantic 响应模型与 `schemas.Response[T]`；`POST /set_cron` 同时支持 JSON Body 与 Query 参数
+- **修复（后端）**：修复跨自然日缓存误判今日已签到、过期缓存回退死分支、`notify` 默认值不一致、重定向 URL 跨重试污染、未知 422 盲判已签到、Cloudflare HTML 响应解析崩溃及 Cron 0点/高频轮询校验缺失
+- **修复（前端）**：`shared.vue` 设为 `generate: false, singleton: true` 并增加 PostCSS Vuetify 样式过滤；修复详情页双标题、「刷新」按钮未调用 `/refresh_status`、签到失败提示被 `loadStatus()` 瞬清、日期 UTC 偏移、配置 `initialConfig` 未监听更新及客户端保存前校验缺失
+- **修复（工作流）**：修复 `.github/workflows/release.yml` 缺少 `package.v3.json`、`plugins.v3/` 映射及压缩包排除 `node_modules` 的问题
 
 ### v1.15
 
