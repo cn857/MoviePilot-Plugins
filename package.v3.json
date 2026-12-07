@@ -1,0 +1,31 @@
+{
+  "EmosSignIn": {
+    "name": "Emos签到助手",
+    "description": "自动签到Emos站点，追踪萝卜收益，查看签到历史。支持自定义签到时间和附言。",
+    "labels": "签到,Emos",
+    "version": "2.0.0",
+    "icon": "https://raw.githubusercontent.com/cn857/MoviePilot-Plugins/main/icons/emos.png",
+    "author": "feng",
+    "level": 1,
+    "system_version": ">=3.0.0",
+    "release": true,
+    "history": {
+      "v2.0.0": "适配 MoviePilot V3：迁移至 app.sdk 稳定接口与宿主调度器、补齐 API Pydantic 响应模型与联邦构建规范；修复跨日缓存误判已签到、失效回退死分支、0点/高频轮询 Cron 校验、422 盲判、刷新按钮不回源、前端双标题与日期时区偏移等 Bug",
+      "v1.15": "修复一言附言：优先中文短句接口，多端点回退与响应解析，避免 mode=daily 长英文被截断成乱码导致像未提交",
+      "v1.14": "前端源码入库（Vue3+Vite+Federation）；Cron 热更新：配置保存/set_cron 立即生效，插件内 BackgroundScheduler 管理调度；状态页增加刷新按钮",
+      "v1.13": "重构：SignResult 统一动作语义；GET /status 缓存过期自动回源；sign=null 不再存空对象；422 区分重复签到与参数错误；历史按日去重；东八区业务日；Cron 校验；清理 BackgroundScheduler 死代码",
+      "v1.12": "新增签到状态缓存(TTL 6h)与手动刷新接口，降低 /api/user 请求次数；识别422重复签到为已成功；401 Token失效立即停止重试；精确解析连续签到天数与服务端签到时间",
+      "v1.11": "修复签到附言超过10字符导致422报错，统一截断至API限制",
+      "v1.10": "修复Response真值检查导致4xx/5xx错误状态码被误报为None，补充响应体日志便于定位",
+      "v1.9": "修复签到PUT请求被301/302重定向后降级为GET导致405报错（The GET method is not supported）",
+      "v1.8": "修复「配置」按钮不显示：将 VCronField 替换为标准 VTextField，移除无效的 Cron 快捷按钮和详情页死按钮",
+      "v1.7": "修复配置按钮显示问题：修正 VBtn 属性格式",
+      "v1.6": "详情页添加「前往配置」按钮引导用户修改配置",
+      "v1.4": "修复一言API端点与响应解析、前端配置弹窗字段缺失",
+      "v1.3": "新增一言(随机句子)附言功能，可从 uapis.cn 获取每日一言作为签到附言",
+      "v1.2": "修复earn_point萝卜解析、新增左侧导航开关",
+      "v1.1": "修复萝卜统计解析、新增Cron快捷设置按钮、新增插件详情页",
+      "v1.0": "首次发布，支持自动签到、萝卜追踪、签到历史、通知推送"
+    }
+  }
+}
