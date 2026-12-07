@@ -775,7 +775,7 @@ const statusData = ref({
     sign_content: '',
     notify: false,
     random_saying: false,
-    random_saying_url: 'https://uapis.cn',
+    random_saying_url: 'https://v1.hitokoto.cn',
   },
   user_info: null,
 });

@@ -1,5 +1,5 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import _sfc_main$1 from './__federation_expose_AppPage-9kycrgzQ.js';
+import _sfc_main$1 from './__federation_expose_AppPage-CrHZemmz.js';
 
 const {createElementVNode:_createElementVNode,createTextVNode:_createTextVNode,resolveComponent:_resolveComponent,withCtx:_withCtx,createVNode:_createVNode,openBlock:_openBlock,createElementBlock:_createElementBlock} = await importShared('vue');
 
@@ -39,7 +39,7 @@ return (_ctx, _cache) => {
 
   return (_openBlock(), _createElementBlock("div", null, [
     _createElementVNode("div", _hoisted_1, [
-      _cache[6] || (_cache[6] = _createElementVNode("h3", { class: "text-h6" }, "Emos 签到助手", -1)),
+      _cache[7] || (_cache[7] = _createElementVNode("h3", { class: "text-h6" }, "Emos 签到助手", -1)),
       _createElementVNode("div", _hoisted_2, [
         _createVNode(_component_VBtn, {
           size: "small",
@@ -48,7 +48,7 @@ return (_ctx, _cache) => {
           "prepend-icon": "mdi-calendar-check",
           onClick: _cache[0] || (_cache[0] = $event => (activeTab.value = 'main'))
         }, {
-          default: _withCtx(() => [...(_cache[3] || (_cache[3] = [
+          default: _withCtx(() => [...(_cache[4] || (_cache[4] = [
             _createTextVNode(" 签到状态 ", -1)
           ]))]),
           _: 1
@@ -60,7 +60,7 @@ return (_ctx, _cache) => {
           "prepend-icon": "mdi-history",
           onClick: _cache[1] || (_cache[1] = $event => (activeTab.value = 'history'))
         }, {
-          default: _withCtx(() => [...(_cache[4] || (_cache[4] = [
+          default: _withCtx(() => [...(_cache[5] || (_cache[5] = [
             _createTextVNode(" 签到历史 ", -1)
           ]))]),
           _: 1
@@ -71,10 +71,18 @@ return (_ctx, _cache) => {
           "prepend-icon": "mdi-cog",
           onClick: _cache[2] || (_cache[2] = $event => (emit('switch')))
         }, {
-          default: _withCtx(() => [...(_cache[5] || (_cache[5] = [
+          default: _withCtx(() => [...(_cache[6] || (_cache[6] = [
             _createTextVNode(" 配置 ", -1)
           ]))]),
           _: 1
+        }),
+        _createVNode(_component_VBtn, {
+          icon: "mdi-close",
+          size: "small",
+          variant: "text",
+          "aria-label": "关闭",
+          title: "关闭",
+          onClick: _cache[3] || (_cache[3] = $event => (emit('close')))
         })
       ])
     ]),

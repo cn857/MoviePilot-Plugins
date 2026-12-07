@@ -4,7 +4,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
-from urllib.parse import quote, urlencode, urljoin, urlparse, urlunparse
+from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlparse, urlunparse
 
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import Body, Query
@@ -45,7 +45,7 @@ class SignConfigSummaryData(BaseModel):
     sign_content: str = ""
     notify: bool = True
     random_saying: bool = False
-    random_saying_url: str = "https://uapis.cn"
+    random_saying_url: str = "https://v1.hitokoto.cn"
 
 
 class EmosUserInfoData(BaseModel):
@@ -143,7 +143,7 @@ class EmosSignIn(_PluginBase):
     plugin_name = "Emos签到助手"
     plugin_desc = "自动签到Emos站点，追踪萝卜收益，查看签到历史。支持自定义签到时间和附言。"
     plugin_icon = "https://raw.githubusercontent.com/cn857/MoviePilot-Plugins/main/icons/emos.png"
-    plugin_version = "2.0.0"
+    plugin_version = "2.0.1"
     plugin_author = "feng"
     author_url = "https://github.com/cn857"
     plugin_config_prefix = "emossignin_"
@@ -155,7 +155,8 @@ class EmosSignIn(_PluginBase):
     DATA_KEY_USER_CACHE = "user_cache"
 
     DEFAULT_BASE_URL = "https://emos.best"
-    DEFAULT_SAYING_URL = "https://uapis.cn"
+    DEFAULT_SAYING_URL = "https://v1.hitokoto.cn"
+    HITOKOTO_FALLBACK_URL = "https://international.v1.hitokoto.cn"
     SIGN_CONTENT_MAX_LENGTH = 10
     USER_CACHE_TTL = 6 * 3600
     SIGN_MAX_REDIRECTS = 5
@@ -982,49 +983,88 @@ class EmosSignIn(_PluginBase):
 
     @classmethod
     def _saying_score(cls, text: str) -> int:
-        """优先选择适合 Emos 10 字符限制的短中文一言。"""
+        """优先选择本身不超过 10 字符的完整中文短句，避免截断。"""
         if not text:
             return -10_000
         s = text.strip()
         cjk = sum(1 for ch in s if "\u4e00" <= ch <= "\u9fff")
-        score = cjk * 10 - max(0, len(s) - cls.SIGN_CONTENT_MAX_LENGTH) * 2
+        score = cjk * 10
         if cjk == 0:
             score -= 50
         if 1 <= len(s) <= cls.SIGN_CONTENT_MAX_LENGTH:
-            score += 30
-        elif len(s) <= 20:
-            score += 10
+            score += 100
+        else:
+            score -= (len(s) - cls.SIGN_CONTENT_MAX_LENGTH) * 10
         return score
 
+    @classmethod
+    def _append_length_query(
+        cls,
+        url: str,
+        *,
+        include_min_length: bool = False,
+    ) -> str:
+        """在请求 URL 上强制附加 max_length<=SIGN_CONTENT_MAX_LENGTH 参数。"""
+        parsed = urlparse(url)
+        params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        max_len = cls.SIGN_CONTENT_MAX_LENGTH
+        existing_max = params.get("max_length")
+        try:
+            if existing_max is None or int(existing_max) > max_len or int(existing_max) <= 0:
+                params["max_length"] = str(max_len)
+        except ValueError:
+            params["max_length"] = str(max_len)
+        if include_min_length and "min_length" not in params:
+            params["min_length"] = "1"
+        return urlunparse(parsed._replace(query=urlencode(params)))
+
     def _saying_candidate_urls(self) -> List[str]:
-        """生成按优先级排序的一言候选端点列表。"""
+        """
+        生成按优先级排序的一言候选端点列表，直接通过 API 参数限制在 10 字以内：
+        - 默认及 Hitokoto 域名：直接传 min_length=1&max_length=10，服务端返回 10 字内完整句子
+        - 历史 uapis.cn 配置：先尝试携带 max_length=10，若仍超长则自动回退到 Hitokoto 10 字内接口
+        - 其他自定义接口：优先附加 max_length=10，不兼容时回退原始 URL
+        """
         base = (self._random_saying_url or self.DEFAULT_SAYING_URL).strip().rstrip("/")
         if not base:
             base = self.DEFAULT_SAYING_URL
 
-        if "/api/" in base:
-            urls = [base]
-            if "?" not in base:
-                urls.extend(
-                    [
-                        f"{base}?mode=random&lang=zh",
-                        f"{base}?lang=zh",
-                        f"{base}?mode=daily",
-                    ]
-                )
+        parsed = urlparse(base)
+        host = (parsed.netloc or "").lower()
+        hitokoto_primary = self._append_length_query(
+            f"{self.DEFAULT_SAYING_URL}/", include_min_length=True
+        )
+        hitokoto_mirror = self._append_length_query(
+            f"{self.HITOKOTO_FALLBACK_URL}/", include_min_length=True
+        )
+
+        if "hitokoto.cn" in host:
+            url_with_limit = self._append_length_query(
+                base if parsed.path else f"{base}/",
+                include_min_length=True,
+            )
+            urls = [url_with_limit]
+            for fallback in (hitokoto_primary, hitokoto_mirror):
+                if fallback not in urls:
+                    urls.append(fallback)
             return urls
 
-        return [
-            f"{base}/api/v1/saying/random?mode=random&lang=zh",
-            f"{base}/api/v1/saying?lang=zh",
-            f"{base}/api/v1/saying",
-            f"{base}/api/v1/saying/random?lang=zh",
-            f"{base}/api/v1/saying/random?mode=random",
-            f"{base}/api/v1/saying/random?mode=daily",
-        ]
+        if "uapis.cn" in host:
+            uapis_endpoint = base if "/api/" in parsed.path else f"{base}/api/v1/saying"
+            return [
+                self._append_length_query(uapis_endpoint),
+                hitokoto_primary,
+                hitokoto_mirror,
+            ]
+
+        custom_with_limit = self._append_length_query(base)
+        urls = [custom_with_limit]
+        if base not in urls:
+            urls.append(base)
+        return urls
 
     def _fetch_random_saying(self) -> str:
-        """抓取短中文一言；全部端点失败时返回空字符串。"""
+        """抓取 10 字以内的短中文一言；全部端点失败时返回空字符串。"""
         urls = self._saying_candidate_urls()
         best_text = ""
         best_score = -10_000
@@ -1067,9 +1107,9 @@ class EmosSignIn(_PluginBase):
                 if score > best_score:
                     best_score = score
                     best_text = text
+                # 仅当直接命中 <=10 字完整短句（优先中文）时提前结束
                 if (
-                    score >= 30
-                    and len(text) <= self.SIGN_CONTENT_MAX_LENGTH * 2
+                    1 <= len(text) <= self.SIGN_CONTENT_MAX_LENGTH
                     and any("\u4e00" <= ch <= "\u9fff" for ch in text)
                 ):
                     break

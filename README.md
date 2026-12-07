@@ -10,7 +10,7 @@
 - 🔔 **通知推送** — 签到结果通过系统通知渠道推送（站内信 / 微信 / Telegram 等）
 - 🛡️ **三重幂等保护** — 本地日期 + API sign 字段 + 线程锁，防止重复签到
 - 🎨 **Vue 前端** — 侧栏全页入口，签到状态 + 签到历史双页面
-- 📝 **一言附言** — 支持从 [uapis.cn](https://uapis.cn) 获取一言作为签到附言
+- 📝 **一言附言** — 支持从 [Hitokoto](https://v1.hitokoto.cn) 等一言接口直接按 `max_length=10` 获取 10 字以内短句作为签到附言
 
 ## 配置说明
 
@@ -25,7 +25,7 @@
 | 立即执行一次 | 保存后立即跑一次签到 | 关 |
 | 左侧导航入口 | 在侧栏显示插件入口 | 开 |
 | 启用一言附言 | 签到附言使用一言(随机句子)API | 关 |
-| 一言 API 地址 | 一言(随机句子)API 接口地址 | https://uapis.cn |
+| 一言 API 地址 | 一言(随机句子)API 接口地址（默认直接传 `max_length=10` 限制 10 字内） | https://v1.hitokoto.cn |
 
 ## 获取密钥
 
@@ -46,7 +46,7 @@ Emos API 参考文档见 [docs/emos_api.md](./docs/emos_api.md)。
 
 ## 目录与版本支持
 
-- **MoviePilot V3**：[`plugins.v3/emossignin`](./plugins.v3/emossignin)（索引 [`package.v3.json`](./package.v3.json)，当前版本 `v2.0.0`，要求 `system_version >= 3.0.0`）
+- **MoviePilot V3**：[`plugins.v3/emossignin`](./plugins.v3/emossignin)（索引 [`package.v3.json`](./package.v3.json)，当前版本 `v2.0.1`，要求 `system_version >= 3.0.0`）
 - **MoviePilot V2**：[`plugins.v2/emossignin`](./plugins.v2/emossignin)（索引 [`package.v2.json`](./package.v2.json)，历史版本 `v1.15`，声明 `v3: false`）
 
 ## 前端开发
@@ -62,6 +62,11 @@ pnpm build     # 产物输出到 ../dist/assets（含 remoteEntry.js）
 MoviePilot 通过 `get_render_mode()` 加载 `dist/assets`，构建后无需改后端路径。
 
 ## 版本历史
+
+### v2.0.1
+
+- **优化（前端）**：在插件详情弹窗（`Page.vue`）和配置弹窗（`Config.vue`）右上角添加 `mdi-close` 关闭按钮
+- **优化（一言）**：默认一言 API 切换为原生支持 `max_length=10` 的 `https://v1.hitokoto.cn`，所有一言请求统一附加并钳制 `max_length=10`，直接获取 10 字以内完整短句（保留旧 `uapis.cn` 配置兼容，超长时自动回退 Hitokoto）
 
 ### v2.0.0
 

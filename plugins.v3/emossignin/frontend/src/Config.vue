@@ -1,6 +1,16 @@
 <template>
   <div class="pa-4">
-    <h2 class="text-h5 mb-4">Emos 签到助手 - 配置</h2>
+    <div class="d-flex align-center justify-space-between mb-4">
+      <h2 class="text-h5">Emos 签到助手 - 配置</h2>
+      <VBtn
+        icon="mdi-close"
+        size="small"
+        variant="text"
+        aria-label="关闭"
+        title="关闭"
+        @click="emit('close')"
+      />
+    </div>
     <VAlert type="info" variant="tonal" class="mb-4" density="compact">
       配置 Emos 站点的自动签到。「密钥」从 Emos 主站获取，格式为 xx_xxx。
     </VAlert>
@@ -111,7 +121,7 @@
           <VTextField
             v-model="form.random_saying_url"
             label="一言 API 地址"
-            placeholder="https://uapis.cn"
+            placeholder="https://v1.hitokoto.cn"
             hide-details
             :disabled="!form.random_saying"
           />
@@ -125,7 +135,7 @@
             hide-details
           />
           <div class="text-caption text-medium-emphasis mt-1">
-            开启后优先拉取短中文一言并作为签到 content（Emos 限制最多 10 字，超长会截断）
+            开启后直接通过 max_length=10 参数拉取 10 字以内的完整短句作为签到附言（默认使用 Hitokoto）
           </div>
         </div>
 
@@ -175,7 +185,7 @@ const form = reactive({
   onlyonce: false,
   show_sidebar: true,
   random_saying: false,
-  random_saying_url: 'https://uapis.cn',
+  random_saying_url: 'https://v1.hitokoto.cn',
 })
 
 function applyConfig(cfg) {
@@ -189,7 +199,7 @@ function applyConfig(cfg) {
   form.onlyonce = source.onlyonce ?? false
   form.show_sidebar = source.show_sidebar ?? true
   form.random_saying = source.random_saying ?? false
-  form.random_saying_url = source.random_saying_url ?? 'https://uapis.cn'
+  form.random_saying_url = source.random_saying_url ?? 'https://v1.hitokoto.cn'
 }
 
 watch(
@@ -226,7 +236,7 @@ function handleSave() {
   }
 
   const sayingUrl =
-    String(form.random_saying_url || '').trim().replace(/\/+$/, '') || 'https://uapis.cn'
+    String(form.random_saying_url || '').trim().replace(/\/+$/, '') || 'https://v1.hitokoto.cn'
   if (form.random_saying && !isValidHttpUrl(sayingUrl)) {
     validationError.value = '一言 API 地址必须以 http:// 或 https:// 开头'
     return

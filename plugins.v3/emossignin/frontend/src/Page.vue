@@ -29,6 +29,14 @@
         >
           配置
         </VBtn>
+        <VBtn
+          icon="mdi-close"
+          size="small"
+          variant="text"
+          aria-label="关闭"
+          title="关闭"
+          @click="emit('close')"
+        />
       </div>
     </div>
     <AppPage
